@@ -46,8 +46,17 @@ export default class AudioStreamerPlugin implements FlutterPlugin, MethodCallHan
 
   onMethodCall(call: MethodCall, result: MethodResult): void {
     if (call.method == "getSampleRate") {
-      this.audioCapturer?.getStreamInfo().then((streamInfo) => {
+      // Capturer is null until startRecording(); optional-chain .then() throws
+      // and the Dart Future hangs. Always complete MethodResult.
+      const capturer = this.audioCapturer
+      if (capturer == null) {
+        result.error("UNAVAILABLE", "AudioCapturer not initialized.", null)
+        return
+      }
+      capturer.getStreamInfo().then((streamInfo) => {
         result.success(streamInfo.samplingRate)
+      }, (err: Object) => {
+        result.error("UNAVAILABLE", `Failed to get stream info: ${err}`, null)
       })
     } else {
       result.notImplemented()
